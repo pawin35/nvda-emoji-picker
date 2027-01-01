@@ -12,6 +12,7 @@ import globalVars
 import gui
 from gui.settingsDialogs import NVDASettingsDialog
 from NVDAObjects import NVDAObject
+from NVDAState import WritePaths
 from scriptHandler import script
 
 try:
@@ -27,7 +28,8 @@ from .descriptions import Store
 class SearchField(NVDAObject):
 	"""Stops NVDA from reading the search text after the arrow keys, which move through the results."""
 
-	@script(gestures=("kb:downArrow", "kb:upArrow"))
+	# NVDA accepts any collection of gestures, but its type notes say only an iterator.
+	@script(gestures=("kb:downArrow", "kb:upArrow"))  # ty: ignore[dynamic-function-decorator-return, invalid-argument-type]
 	def script_moveInResults(self, gesture):
 		gesture.send()
 
@@ -38,10 +40,10 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
 	def __init__(self):
 		super().__init__()
-		self.picker = None
+		self.picker: dialog.Controller | None = None
 		if globalVars.appArgs.secure:
 			return
-		folder = os.path.join(globalVars.appArgs.configPath, "emojiPicker")
+		folder = os.path.join(WritePaths.configDir, "emojiPicker")
 		self.picker = dialog.Controller(
 			State(os.path.join(folder, "state.json")),
 			Store(os.path.join(folder, "descriptions.json")),
@@ -56,15 +58,15 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		super().terminate()
 
 	def chooseNVDAObjectOverlayClasses(self, obj, clsList):
-		window = self.picker and self.picker.window
+		window = self.picker.window if self.picker else None
 		if window and getattr(obj, "windowHandle", None) == window.search.GetHandle():
 			clsList.insert(0, SearchField)
 
-	@script(
+	@script(  # ty: ignore[dynamic-function-decorator-return]
 		# Translators: describes the command that opens the picker.
 		description=_("Opens the emoji picker"),
 		# The second form is the same physical key while a Thai keyboard layout is active.
-		gestures=("kb:windows+.", "kb:windows+ใ"),
+		gestures=("kb:windows+.", "kb:windows+ใ"),  # ty: ignore[invalid-argument-type]
 	)
 	def script_openPicker(self, gesture):
 		if not self.picker or gui.message.isModalMessageBoxActive():

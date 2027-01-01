@@ -22,11 +22,11 @@ USER_AGENT = "NVDA-EmojiPicker/1.0"
 NETWORK_ERRORS = (OSError, http.client.HTTPException)
 
 
-def pageUrl(char):
+def pageUrl(char: str) -> str:
 	return SITE + urllib.parse.quote(char)
 
 
-def parse(page):
+def parse(page: str) -> str:
 	"""The opening paragraph of an emoji page, or "" if there is none."""
 	match = re.search(r'<div class="HtmlContent_html-content-container[^>]*>\s*<p>(.*?)</p>', page, re.S)
 	if not match:
@@ -35,7 +35,7 @@ def parse(page):
 	return " ".join(text.split())
 
 
-def fetch(char):
+def fetch(char: str) -> str:
 	"""The description, or "" if the site has none."""
 	request = urllib.request.Request(pageUrl(char), headers={"User-Agent": USER_AGENT})
 	try:
@@ -48,16 +48,16 @@ def fetch(char):
 
 
 class Store:
-	def __init__(self, path):
+	def __init__(self, path: str):
 		self.path = path
 		self._lock = threading.Lock()
-		self._texts = readJson(path)
+		self._texts: dict[str, str] = readJson(path)
 
-	def get(self, char):
+	def get(self, char: str) -> str | None:
 		"""The saved text, or None."""
 		return self._texts.get(char)
 
-	def put(self, char, text):
+	def put(self, char: str, text: str) -> None:
 		with self._lock:
 			self._texts[char] = text
 			writeJson(self.path, self._texts)

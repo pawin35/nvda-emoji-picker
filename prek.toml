@@ -125,3 +125,16 @@ hooks = [
     name = "format with ruff"
   }
 ]
+
+[[repos]]
+repo = "local"
+hooks = [
+  {
+    id = "ty",
+    name = "type check with ty",
+    entry = "uv run ty check --fix",
+    language = "system",
+    types = ["python"],
+    pass_filenames = false
+  }
+]

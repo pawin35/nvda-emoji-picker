@@ -9,6 +9,7 @@ import logging
 import os
 import re
 import unicodedata
+from typing import Any
 
 SECTIONS = ("emoji", "kaomoji", "symbols")
 TONES = (
@@ -22,34 +23,43 @@ MAX_RECENT = 50
 log = logging.getLogger("nvda")  # NVDA's own log, without importing NVDA
 
 
-def words(text):
+def words(text: str) -> list[str]:
 	"""Lower-case words without accents, so "pinata" finds "piñata"."""
 	text = unicodedata.normalize("NFKD", text.lower())
 	text = "".join(c for c in text if not unicodedata.combining(c))
-	return re.findall(r"[^\W_]+", text)
+	found: list[str] = re.findall(r"[^\W_]+", text)
+	return found
 
 
 class Item:
 	__slots__ = ("char", "name", "keywords", "category", "section", "base", "variants", "_name", "_keys")
 
-	def __init__(self, char, name, keywords, category, section, base=None):
+	def __init__(
+		self,
+		char: str,
+		name: str,
+		keywords: list[str],
+		category: str,
+		section: str,
+		base: "Item | None" = None,
+	):
 		self.char = char
 		self.name = name
 		self.keywords = keywords
 		self.category = category
 		self.section = section
 		self.base = base
-		self.variants = []
+		self.variants: list[Item] = []
 		self._name = words(name)
 		self._keys = [w for k in keywords for w in words(k)]
 
 	@property
-	def family(self):
+	def family(self) -> "list[Item]":
 		"""The item itself followed by its variants, whichever member this is."""
 		base = self.base or self
 		return [base] + base.variants
 
-	def toned(self, tone):
+	def toned(self, tone: int | None) -> "Item":
 		"""This item in the default skin tone (an index into TONES, or None)."""
 		if tone is None:
 			return self
@@ -59,7 +69,7 @@ class Item:
 				return v
 		return self
 
-	def rank(self, query, queryText):
+	def rank(self, query: list[str], queryText: str) -> int | None:
 		"""0 exact name, 1 name starts with it, 2 words in the name, 3 keywords, None no match."""
 		name = " ".join(self._name)
 		if name == queryText:
@@ -74,10 +84,10 @@ class Item:
 
 
 class Library:
-	def __init__(self, folder=None):
+	def __init__(self, folder: str | None = None):
 		folder = folder or os.path.join(os.path.dirname(__file__), "data")
-		self.items = {}
-		self.byChar = {}
+		self.items: dict[str, list[Item]] = {}
+		self.byChar: dict[str, Item] = {}
 		for section in SECTIONS:
 			with open(os.path.join(folder, section + ".json"), encoding="utf-8") as f:
 				rows = json.load(f)
@@ -91,19 +101,19 @@ class Library:
 					item.variants.append(variant)
 					self.byChar.setdefault(vChar, variant)
 
-	def categories(self, section):
+	def categories(self, section: str) -> list[str]:
 		return list(dict.fromkeys(i.category for i in self.items[section]))
 
-	def inCategory(self, section, category):
+	def inCategory(self, section: str, category: str) -> list[Item]:
 		return [i for i in self.items[section] if i.category == category]
 
-	def search(self, section, text):
+	def search(self, section: str, text: str) -> list[Item]:
 		literal = [i for i in self.items[section] if i.char == text.strip()]
 		query = words(text)
 		if not query:
 			return literal
 		queryText = " ".join(query)
-		found = []
+		found: list[tuple[int, Item]] = []
 		for item in self.items[section]:
 			rank = item.rank(query, queryText)
 			if rank is not None and item not in literal:
@@ -112,7 +122,7 @@ class Library:
 		return literal + [item for _rank, item in found]
 
 
-def writeJson(path, value):
+def writeJson(path: str, value: dict[str, Any]) -> None:
 	"""Write to a temporary file and swap it in, so a crash cannot truncate the old one.
 
 	A failure (full disk, locked file) is logged, so that it cannot stop an emoji from being inserted.
@@ -127,7 +137,7 @@ def writeJson(path, value):
 		log.error(f"Emoji Picker could not save {path}", exc_info=True)
 
 
-def readJson(path):
+def readJson(path: str) -> dict[str, Any]:
 	"""The saved dictionary, or an empty one. A damaged file is kept aside, not overwritten."""
 	try:
 		with open(path, encoding="utf-8") as f:
@@ -145,18 +155,18 @@ def readJson(path):
 class State:
 	"""Recent items, favorites and the default skin tone."""
 
-	def __init__(self, path):
+	def __init__(self, path: str):
 		self.path = path
 		saved = readJson(path)
-		self.recent = [c for c in saved.get("recent", []) if isinstance(c, str)]
-		self.favorites = [c for c in saved.get("favorites", []) if isinstance(c, str)]
+		self.recent: list[str] = [c for c in saved.get("recent", []) if isinstance(c, str)]
+		self.favorites: list[str] = [c for c in saved.get("favorites", []) if isinstance(c, str)]
 		tone = saved.get("tone")
-		self.tone = tone if tone in range(len(TONES)) else None
+		self.tone: int | None = tone if tone in range(len(TONES)) else None
 
-	def save(self):
+	def save(self) -> None:
 		writeJson(self.path, {"recent": self.recent, "favorites": self.favorites, "tone": self.tone})
 
-	def used(self, items, library):
+	def used(self, items: list[Item], library: Library) -> None:
 		for item in items:
 			if item.char in self.recent:
 				self.recent.remove(item.char)
@@ -172,7 +182,7 @@ class State:
 		self.recent = kept
 		self.save()
 
-	def toggleFavorite(self, item):
+	def toggleFavorite(self, item: Item) -> bool:
 		"""Returns True if the item is now a favorite."""
 		added = item.char not in self.favorites
 		if added:
@@ -182,6 +192,6 @@ class State:
 		self.save()
 		return added
 
-	def resolve(self, chars, section, library):
+	def resolve(self, chars: list[str], section: str, library: Library) -> list[Item]:
 		found = (library.byChar.get(c) for c in chars)
 		return [i for i in found if i and i.section == section]

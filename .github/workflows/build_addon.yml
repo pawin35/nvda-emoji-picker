@@ -13,20 +13,26 @@ on:
 
 jobs:
   test:
-    # Typing uses Windows-only APIs, so the checks run on Windows.
+    # The add-on uses Windows-only APIs, and wxPython has ready-made packages only for Windows.
     runs-on: windows-latest
 
     steps:
     - name: Checkout repo
       uses: actions/checkout@v7
-    - name: Install Python
-      uses: actions/setup-python@v6
+    - name: Install uv
+      uses: astral-sh/setup-uv@v10.4.2
       with:
-        python-version-file: .python-version
+        enable-cache: true
+    - name: Checkout NVDA source for ty
+      run: git clone --depth 1 --no-recurse-submodules --branch release-2026.3.3 https://github.com/nvaccess/nvda.git ../nvda
+    - name: Install dependencies
+      run: uv sync
+    - name: Type check
+      run: uv run ty check
     - name: Run checks
       env:
         PYTHONUTF8: 1
-      run: python tests/test_data.py
+      run: uv run python tests/test_data.py
 
   build:
     runs-on: ubuntu-latest
@@ -45,7 +51,8 @@ jobs:
         uv sync
 
     - name: Code checks
-      run: export PREK_SKIP=no-commit-to-branch; uv run prek run --all-files
+      # ty runs in the test job, which has Windows and the NVDA source.
+      run: export PREK_SKIP=no-commit-to-branch,ty; uv run prek run --all-files
 
     - name: building addon
       run: uv run scons && uv run scons pot

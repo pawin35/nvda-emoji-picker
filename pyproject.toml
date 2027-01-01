@@ -40,6 +40,9 @@ lint = [
 	"uv==0.13.4",
 	"ruff==0.14.5",
 	"prek==0.4.8",
+	"ty==1.4.0",
+	# So that ty knows wx. Windows only: Linux would have to compile it.
+	"wxPython==4.2.4; sys_platform == 'win32'",
 ]
 dev = [
 	{ include-group = "build" },
@@ -92,6 +95,21 @@ logger-objects = ["logHandler.log"]
 # sconscripts contains many inbuilt functions not recognised by the lint,
 # so ignore F821.
 "sconstruct" = ["F821"]
+
+[tool.ty.environment]
+python-platform = "win32"
+# NVDA source checkout next to this repository
+extra-paths = ["../nvda/source"]
+
+[tool.ty.src]
+include = ["addon", "buildVars.py"]
+
+[tool.ty.rules]
+# Rules that ty disables by default
+dynamic-function-decorator-return = "error"
+missing-type-argument = "error"
+unsound-return = "error"
+possibly-unresolved-reference = "warn"
 
 [tool.setuptools]
 py-modules = []

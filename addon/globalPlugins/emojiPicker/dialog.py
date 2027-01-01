@@ -21,7 +21,7 @@ from gui.settingsDialogs import NVDASettingsDialog, SettingsPanel
 from logHandler import log
 
 from . import descriptions, insert
-from .data import SECTIONS, TONES, Library
+from .data import SECTIONS, TONES, Item, Library, State
 
 try:
 	addonHandler.initTranslation()
@@ -46,14 +46,14 @@ SECTION_NAMES = {
 class Controller:
 	"""Owns the data and at most one open picker window."""
 
-	def __init__(self, state, store):
+	def __init__(self, state: State, store: descriptions.Store):
 		self.state = state
 		self.store = store
-		self.window = None
+		self.window: PickerDialog | None = None
 		self.alive = True
 
 	@cached_property
-	def library(self):
+	def library(self) -> Library:
 		"""Loaded when the picker first opens, so it does not slow NVDA's start."""
 		return Library()
 
@@ -68,17 +68,18 @@ class Controller:
 			self.window.Raise()
 			return
 		target = insert.foregroundWindow()
+		assert gui.mainFrame  # NVDA creates it before loading add-ons
 		gui.mainFrame.prePopup()
 		self.window = PickerDialog(gui.mainFrame, self, target)
 		self.window.Show()
 		self.window.Raise()
 		gui.mainFrame.postPopup()
 
-	def insert(self, target, items):
+	def insert(self, target: int | None, items: list[Item]) -> None:
 		text = "".join(i.char for i in items)
 		names = ", ".join(i.name for i in items)
 
-		def done(ok):
+		def done(ok: bool) -> None:
 			if not self.alive:
 				return
 			if ok:
@@ -96,7 +97,7 @@ class Controller:
 
 	# Descriptions
 
-	def fallbackDescription(self, item):
+	def fallbackDescription(self, item: Item) -> str:
 		if item.section != "emoji":
 			parts = [unicodedata.name(c, f"U+{ord(c):04X}").lower() for c in item.char if not c.isspace()]
 			if len(item.char) == 1:
@@ -109,7 +110,7 @@ class Controller:
 			category=item.category,
 		)
 
-	def describe(self, item):
+	def describe(self, item: Item) -> None:
 		if item.section != "emoji":
 			ui.message(self.fallbackDescription(item))
 			return
@@ -122,7 +123,7 @@ class Controller:
 		ui.message(_("Looking up"))
 		threading.Thread(target=self._lookUp, args=(item, base.char), daemon=True).start()
 
-	def _lookUp(self, item, char):
+	def _lookUp(self, item: Item, char: str) -> None:
 		try:
 			text = descriptions.fetch(char)
 			# Nothing found is not saved: the page may appear later, or the site's layout may have changed.
@@ -133,7 +134,7 @@ class Controller:
 			text = ""
 		wx.CallAfter(self._reportLookUp, item, text)
 
-	def _reportLookUp(self, item, text):
+	def _reportLookUp(self, item: Item, text: str) -> None:
 		# Stay silent if the user has closed the picker or moved to another item.
 		if self.alive and self.window and self.window.current() is item:
 			ui.message(text or self.fallbackDescription(item))
@@ -148,7 +149,7 @@ class ItemList(wx.ListCtrl):
 	def __init__(self, parent, **kwargs):
 		style = wx.LC_REPORT | wx.LC_VIRTUAL | wx.LC_SINGLE_SEL | wx.LC_NO_HEADER
 		super().__init__(parent, style=style, **kwargs)
-		self.labels = []
+		self.labels: list[str] = []
 		self.InsertColumn(0, "")
 		self.Bind(wx.EVT_SIZE, self.onSize)
 
@@ -156,24 +157,25 @@ class ItemList(wx.ListCtrl):
 		self.SetColumnWidth(0, self.GetClientSize().width)
 		event.Skip()
 
-	def OnGetItemText(self, row, column):
-		return self.labels[row] if row < len(self.labels) else ""
+	def OnGetItemText(self, item: int, column: int) -> str:
+		return self.labels[item] if item < len(self.labels) else ""
 
-	def fill(self, labels):
+	def fill(self, labels: list[str]) -> None:
 		self.labels = labels
 		self.SetItemCount(len(labels))
 		self.Refresh()
 
-	def GetSelection(self):
-		return self.GetFocusedItem()
+	def GetSelection(self) -> int:
+		row: int = self.GetFocusedItem()
+		return row
 
-	def SetSelection(self, row):
+	def SetSelection(self, row: int) -> None:
 		self.Select(row)
 		self.Focus(row)
 
 
 class PickerDialog(wx.Dialog):
-	def __init__(self, parent, controller, target):
+	def __init__(self, parent: wx.Window, controller: Controller, target: int | None):
 		super().__init__(parent, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
 		self.controller = controller
 		self.library = controller.library
@@ -181,10 +183,11 @@ class PickerDialog(wx.Dialog):
 		self.target = target
 		self.section = "emoji"
 		self.category = RECENT
-		self.shown = []
-		self.queue = []
-		self.beforeVariants = None  # (items, selected index) while variants are listed
-		self.lastDescribed = (None, 0.0)
+		self.shown: list[Item] = []
+		self.queue: list[Item] = []
+		# (items, selected index) while variants are listed
+		self.beforeVariants: tuple[list[Item], int] | None = None
+		self.lastDescribed: tuple[Item | None, float] = (None, 0.0)
 		self.sameRow = False
 
 		mainSizer = wx.BoxSizer(wx.VERTICAL)
@@ -232,17 +235,17 @@ class PickerDialog(wx.Dialog):
 
 	# Contents
 
-	def current(self):
+	def current(self) -> Item | None:
 		index = self.itemList.GetSelection()
 		return self.shown[index] if 0 <= index < len(self.shown) else None
 
-	def label(self, item):
+	def label(self, item: Item) -> str:
 		if len(item.family) > 1 and self.beforeVariants is None:
 			# Translators: a list row for an emoji that also comes in other skin tones.
 			return _("{name}, has variants").format(name=item.name)
 		return item.name
 
-	def show(self, items, index=0):
+	def show(self, items: list[Item], index: int = 0) -> None:
 		# NVDA ignores focus staying on the same row, even when the row now holds another item.
 		self.sameRow = self.FindFocus() is self.itemList and self.itemList.GetSelection() == index
 		self.shown = items
@@ -252,10 +255,11 @@ class PickerDialog(wx.Dialog):
 
 	def speakSameRow(self):
 		"""Call after show() and any message about it; speaks the item only if NVDA will not."""
-		if self.sameRow and self.current():
-			ui.message(self.label(self.current()))
+		item = self.current()
+		if self.sameRow and item:
+			ui.message(self.label(item))
 
-	def loadSection(self, section):
+	def loadSection(self, section: str) -> None:
 		self.section = section
 		# Translators: the title of the picker. {section} is Emoji, Kaomoji or Symbols.
 		self.SetTitle(_("Emoji Picker: {section}").format(section=SECTION_NAMES[section]))
@@ -264,7 +268,7 @@ class PickerDialog(wx.Dialog):
 		hasRecent = self.state.resolve(self.state.recent, section, self.library)
 		self.loadCategory(RECENT if hasRecent else self.categories[2])
 
-	def categoryName(self, category):
+	def categoryName(self, category: str) -> str:
 		if category == RECENT:
 			# Translators: the category of recently used items.
 			return _("Recent")
@@ -273,7 +277,7 @@ class PickerDialog(wx.Dialog):
 			return _("Favorites")
 		return category
 
-	def loadCategory(self, category):
+	def loadCategory(self, category: str) -> None:
 		self.searchTimer.Stop()
 		self.search.ChangeValue("")  # does not send EVT_TEXT
 		self.beforeVariants = None
@@ -289,7 +293,7 @@ class PickerDialog(wx.Dialog):
 		else:
 			self.show(self.toned(self.library.inCategory(self.section, category)))
 
-	def toned(self, items):
+	def toned(self, items: list[Item]) -> list[Item]:
 		return [i.toned(self.state.tone) for i in items]
 
 	def reportCategory(self):
@@ -330,7 +334,7 @@ class PickerDialog(wx.Dialog):
 			),
 		)
 
-	def enterResults(self, step):
+	def enterResults(self, step: int) -> None:
 		"""Moves from the search field into the results list."""
 		if not self.shown:
 			self.reportResults()
@@ -370,7 +374,7 @@ class PickerDialog(wx.Dialog):
 		else:
 			self.reportNothing()
 
-	def insertItems(self, items):
+	def insertItems(self, items: list[Item]) -> None:
 		# Hand the foreground back while this window still owns it; Windows always allows that.
 		insert.activate(self.target)
 		self.Close()
@@ -419,7 +423,7 @@ class PickerDialog(wx.Dialog):
 			self.show(items, min(index, len(items) - 1))
 			self.speakSameRow()
 
-	def insertFavorite(self, number):
+	def insertFavorite(self, number: int) -> None:
 		favorites = self.state.resolve(self.state.favorites, self.section, self.library)
 		if number <= len(favorites):
 			self.insertItems(self.queue + [favorites[number - 1]])
@@ -442,6 +446,8 @@ class PickerDialog(wx.Dialog):
 		self.speakSameRow()
 
 	def closeVariants(self):
+		if self.beforeVariants is None:
+			return
 		items, index = self.beforeVariants
 		self.beforeVariants = None
 		self.show(items, index)
@@ -466,7 +472,7 @@ class PickerDialog(wx.Dialog):
 		if not self.handleKey(event):
 			event.Skip()
 
-	def handleKey(self, event):
+	def handleKey(self, event: wx.KeyEvent) -> bool:
 		"""Returns True if the key was used."""
 		key = event.GetKeyCode()
 		modifiers = event.GetModifiers()
@@ -524,6 +530,7 @@ class PickerDialog(wx.Dialog):
 
 	def onSettings(self, event):
 		self.Close()
+		assert gui.mainFrame  # NVDA creates it before loading add-ons
 		wx.CallAfter(gui.mainFrame.popupSettingsDialog, NVDASettingsDialog, EmojiPickerPanel)
 
 	def onClose(self, event):
@@ -535,10 +542,11 @@ class PickerDialog(wx.Dialog):
 class EmojiPickerPanel(SettingsPanel):
 	# Translators: the name of this add-on's category in NVDA's settings.
 	title = _("Emoji Picker")
-	controller = None  # set by the global plugin
+	controller: Controller  # set by the global plugin
 
 	def makeSettings(self, sizer):
-		helper = guiHelper.BoxSizerHelper(self, sizer=sizer)
+		# NVDA's own panels pass themselves too, but its type notes say only a dialog.
+		helper = guiHelper.BoxSizerHelper(self, sizer=sizer)  # ty: ignore[invalid-argument-type]
 		self.tone = helper.addLabeledControl(
 			# Translators: label of a setting.
 			_("Default skin &tone:"),

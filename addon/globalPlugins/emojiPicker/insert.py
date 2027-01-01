@@ -5,7 +5,9 @@
 """Types text into the window that was in front before the picker opened."""
 
 import ctypes
+from collections.abc import Callable
 from ctypes import wintypes
+from typing import Any
 
 INPUT_KEYBOARD = 1
 KEYEVENTF_KEYUP = 2
@@ -57,15 +59,16 @@ _user32.GetAsyncKeyState.argtypes = (ctypes.c_int,)
 _user32.GetAsyncKeyState.restype = ctypes.c_short
 
 
-def foregroundWindow():
-	return _user32.GetForegroundWindow()
+def foregroundWindow() -> int | None:
+	hwnd: int | None = _user32.GetForegroundWindow()
+	return hwnd
 
 
-def activate(hwnd):
+def activate(hwnd: int | None) -> None:
 	_user32.SetForegroundWindow(hwnd)
 
 
-def buildInputs(text):
+def buildInputs(text: str) -> ctypes.Array[INPUT]:
 	raw = text.encode("utf-16-le")
 	units = [int.from_bytes(raw[i : i + 2], "little") for i in range(0, len(raw), 2)]
 	inputs = (INPUT * (len(units) * 2))()
@@ -77,19 +80,25 @@ def buildInputs(text):
 	return inputs
 
 
-def _send(text):
+def _send(text: str) -> bool:
 	inputs = buildInputs(text)
-	return _user32.SendInput(len(inputs), inputs, ctypes.sizeof(INPUT)) == len(inputs)
+	sent: int = _user32.SendInput(len(inputs), inputs, ctypes.sizeof(INPUT))
+	return sent == len(inputs)
 
 
-def insertWhenReady(hwnd, text, later, onDone):
+def insertWhenReady(
+	hwnd: int | None,
+	text: str,
+	later: Callable[..., Any],
+	onDone: Callable[[bool], None],
+) -> None:
 	"""Wait for the window to be in front and the keys released, then type.
 
 	later(ms, function, *args) schedules a call. onDone(True or False) reports the result.
 	A held Alt or Control would turn the characters into shortcuts, hence the wait.
 	"""
 
-	def poll(remaining):
+	def poll(remaining: int) -> None:
 		inFront = foregroundWindow() == hwnd
 		held = any(_user32.GetAsyncKeyState(k) & 0x8000 for k in HELD_KEYS)
 		if inFront and not held:
@@ -99,7 +108,7 @@ def insertWhenReady(hwnd, text, later, onDone):
 		else:
 			onDone(False)
 
-	def finish():
+	def finish() -> None:
 		onDone(foregroundWindow() == hwnd and _send(text))
 
 	poll(MAX_POLLS)

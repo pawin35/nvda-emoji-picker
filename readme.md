@@ -78,6 +78,7 @@ Report problems or suggest ideas on the [issues page](https://github.com/pawin35
 The project uses the [NV Access add-on template](https://github.com/nvaccess/AddonTemplate) and [uv](https://docs.astral.sh/uv/).
 
 - `uv run scons` builds the add-on.
+- `uv run ty check` checks the types. It needs the [NVDA source](https://github.com/nvaccess/nvda) in a folder named `nvda` next to this one.
 - `uv run python tests/test_data.py` runs the checks on Windows, without NVDA.
 - `uv run python updateData.py` updates the emoji and symbol lists from Unicode data.
 
