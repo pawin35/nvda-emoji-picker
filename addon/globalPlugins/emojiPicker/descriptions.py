@@ -2,7 +2,7 @@
 # Copyright (C) 2026-2027 pawin35
 # Released under the GNU General Public License, version 2. See COPYING.txt.
 
-"""Emojipedia descriptions, saved on this computer. Must not import NVDA modules (see test_data.py).
+"""Emojipedia descriptions, saved on this computer. Must not import NVDA modules (see tests/test_data.py).
 
 The add-on file contains none of this text. It is fetched only when the user asks for it.
 """

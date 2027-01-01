@@ -209,7 +209,12 @@ class PickerDialog(wx.Dialog):
 		helper.addItem(buttons)
 		# Translators: label of the search field.
 		self.search = helper.addLabeledControl(_("&Search"), wx.TextCtrl)
-		mainSizer.Add(helper.sizer, border=guiHelper.BORDER_FOR_DIALOGS, flag=wx.ALL | wx.EXPAND, proportion=1)
+		mainSizer.Add(
+			helper.sizer,
+			border=guiHelper.BORDER_FOR_DIALOGS,
+			flag=wx.ALL | wx.EXPAND,
+			proportion=1,
+		)
 		self.SetSizerAndFit(mainSizer)
 
 		self.searchTimer = wx.Timer(self)

@@ -1,4 +1,4 @@
-"""Run: python test_data.py   (no NVDA, network or typing involved)"""
+"""Run: python tests/test_data.py   (no NVDA, network or typing involved)"""
 
 import ctypes
 import os
@@ -6,10 +6,10 @@ import sys
 import tempfile
 import types
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Load the submodules without running the package's __init__, which needs NVDA.
 package = types.ModuleType("emojiPicker")
-package.__path__ = [os.path.join(HERE, "addon", "globalPlugins", "emojiPicker")]
+package.__path__ = [os.path.join(ROOT, "addon", "globalPlugins", "emojiPicker")]
 sys.modules["emojiPicker"] = package
 from emojiPicker import data, descriptions, insert  # noqa: E402
 

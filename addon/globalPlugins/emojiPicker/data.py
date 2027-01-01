@@ -2,7 +2,7 @@
 # Copyright (C) 2026-2027 pawin35
 # Released under the GNU General Public License, version 2. See COPYING.txt.
 
-"""Items, search and saved state. Must not import NVDA modules, so test_data.py can run it alone."""
+"""Items, search and saved state. Must not import NVDA modules, so tests/test_data.py can run it alone."""
 
 import json
 import logging

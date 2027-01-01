@@ -1,14 +1,14 @@
-"""Usage: python build.py data     regenerate emoji.json and symbols.json from Unicode data
-          python build.py package  create the .nvda-addon file"""
+"""Regenerates emoji.json and symbols.json from Unicode data. Run: python updateData.py
+
+kaomoji.json is written by hand. Delete the .cache folder first to fetch the newest Unicode data.
+"""
 
 import json
 import os
 import re
-import sys
 import unicodedata
 import urllib.request
 import xml.etree.ElementTree as ET
-import zipfile
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(ROOT, ".cache")
@@ -22,11 +22,38 @@ SOURCES = {
 }
 # Category: inclusive code point ranges.
 SYMBOLS = {
-	"Punctuation": ["00A1-00A1", "00A7-00A7", "00AB-00AB", "00B6-00B7", "00BB-00BB", "00BF-00BF", "2010-2027", "2030-205E", "3001-3003", "3008-3011"],
+	"Punctuation": [
+		"00A1-00A1",
+		"00A7-00A7",
+		"00AB-00AB",
+		"00B6-00B7",
+		"00BB-00BB",
+		"00BF-00BF",
+		"2010-2027",
+		"2030-205E",
+		"3001-3003",
+		"3008-3011",
+	],
 	"Currency": ["0024-0024", "00A2-00A5", "0E3F-0E3F", "20A0-20C1"],
-	"Math": ["002B-002B", "003C-003E", "00AC-00AC", "00B0-00B1", "00D7-00D7", "00F7-00F7", "2200-22FF", "27C0-27EF", "2A00-2A3F"],
+	"Math": [
+		"002B-002B",
+		"003C-003E",
+		"00AC-00AC",
+		"00B0-00B1",
+		"00D7-00D7",
+		"00F7-00F7",
+		"2200-22FF",
+		"27C0-27EF",
+		"2A00-2A3F",
+	],
 	"Arrows": ["2190-21FF", "27F0-27FF", "2900-297F"],
-	"Fractions, superscripts and subscripts": ["00B2-00B3", "00B9-00B9", "00BC-00BE", "2070-209C", "2150-218B"],
+	"Fractions, superscripts and subscripts": [
+		"00B2-00B3",
+		"00B9-00B9",
+		"00BC-00BE",
+		"2070-209C",
+		"2150-218B",
+	],
 	"Letter-like": ["00A9-00AA", "00AE-00AE", "00B5-00B5", "00BA-00BA", "2100-214F"],
 	"Accented letters": ["00C0-00D6", "00D8-00F6", "00F8-017F", "0218-021B", "1E00-1EFF"],
 	"Greek letters": ["0370-03FF"],
@@ -108,29 +135,10 @@ def buildSymbols(names, keywords, emoji):
 	writeRows("symbols.json", rows)
 
 
-def package():
-	addon = os.path.join(ROOT, "addon")
-	with open(os.path.join(addon, "manifest.ini"), encoding="utf-8") as f:
-		version = re.search(r"^version = (\S+)", f.read(), re.M)[1]
-	target = os.path.join(ROOT, f"emojiPicker-{version}.nvda-addon")
-	with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
-		for folder, dirs, files in os.walk(addon):
-			dirs[:] = [d for d in dirs if d != "__pycache__"]
-			for name in files:
-				path = os.path.join(folder, name)
-				z.write(path, os.path.relpath(path, addon))
-	print(target)
-
-
 if __name__ == "__main__":
-	if sys.argv[1:] == ["data"]:
-		sources()
-		cldrNames, cldrKeywords = annotations()
-		buildSymbols(cldrNames, cldrKeywords, buildEmoji(cldrKeywords))
-		with open(os.path.join(CACHE, "LICENSE.txt"), encoding="utf-8") as src:
-			with open(os.path.join(DATA, "UNICODE-LICENSE.txt"), "w", encoding="utf-8") as dst:
-				dst.write(src.read())
-	elif sys.argv[1:] == ["package"]:
-		package()
-	else:
-		sys.exit(__doc__)
+	sources()
+	cldrNames, cldrKeywords = annotations()
+	buildSymbols(cldrNames, cldrKeywords, buildEmoji(cldrKeywords))
+	with open(os.path.join(CACHE, "LICENSE.txt"), encoding="utf-8") as src:
+		with open(os.path.join(DATA, "UNICODE-LICENSE.txt"), "w", encoding="utf-8") as dst:
+			dst.write(src.read())

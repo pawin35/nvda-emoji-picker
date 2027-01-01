@@ -1,0 +1,97 @@
+[build-system]
+requires = ["setuptools~=80.9", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "emojiPicker"
+dynamic = ["version"]
+description = "NVDA add-on: an accessible emoji, kaomoji and symbol picker"
+maintainers = [
+	{name = "pawin35", email = "punnaphoj.a@gmail.com"},
+]
+requires-python = ">=3.13,<3.16"
+classifiers = [
+	"Development Status :: 5 - Production/Stable",
+	"Intended Audience :: End Users/Desktop",
+	"License :: OSI Approved :: GNU General Public License v2 (GPLv2)",
+	"Operating System :: Microsoft :: Windows",
+	"Programming Language :: Python :: 3",
+	"Topic :: Accessibility",
+]
+readme = "readme.md"
+license = {file = "COPYING.txt"}
+# This package is not installed as a library; every dependency is tooling used to
+# build or lint the add-on. They are declared as PEP 735 dependency groups.
+dependencies = []
+[project.urls]
+Repository = "https://github.com/pawin35/nvda-emoji-picker"
+
+# PEP 735 dependency groups. `uv sync` installs the `dev` group by default, which
+# pulls in every tool needed to build and lint the add-on.
+[dependency-groups]
+# Build add-on & repository synchronization machinery
+build = [
+	"scons==4.10.1",
+	"Markdown==3.10",
+	"tomlkit==0.15.0",
+]
+# Lint
+lint = [
+	"uv==0.13.4",
+	"ruff==0.14.5",
+	"prek==0.4.8",
+]
+dev = [
+	{ include-group = "build" },
+	{ include-group = "lint" },
+]
+
+[tool.ruff]
+line-length = 110
+
+builtins = [
+	# translation lookup
+	"_",
+	# translation lookup
+	"ngettext",
+	# translation lookup
+	"pgettext",
+	# translation lookup
+	"npgettext",
+]
+
+include = [
+	"*.py",
+	"sconstruct",
+]
+
+exclude = [
+	".git",
+	"__pycache__",
+	".venv",
+	"buildVars.py",
+	"syncAddonTool",
+	"tests",
+]
+
+[tool.ruff.format]
+indent-style = "tab"
+line-ending = "lf"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15
+
+[tool.ruff.lint]
+ignore = [
+	# indentation contains tabs
+	"W191",
+]
+logger-objects = ["logHandler.log"]
+
+[tool.ruff.lint.per-file-ignores]
+# sconscripts contains many inbuilt functions not recognised by the lint,
+# so ignore F821.
+"sconstruct" = ["F821"]
+
+[tool.setuptools]
+py-modules = []
